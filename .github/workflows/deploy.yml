@@ -1,0 +1,37 @@
+name: Build Parser and Deploy to Vercel
+on:
+  push:
+    branches: [main]
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flex, Bison, and GCC
+        run: sudo apt-get update && sudo apt-get install -y flex bison gcc
+
+      - name: Compile Linux Parser Binary
+        run: |
+          mkdir -p api
+          bison -dy parser.y
+          flex lexer.l
+          gcc lex.yy.c y.tab.c -lm -o api/parser
+          chmod +x api/parser
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel Environment Information
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Project Artifacts
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy Project Artifacts to Vercel
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
